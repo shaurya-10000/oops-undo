@@ -61,6 +61,14 @@ Describe "OopsUndo" {
         Test-Path -LiteralPath $File | Should -BeTrue
     }
 
+    It "skips a damaged snapshot" {
+        Remove-Item -LiteralPath $File
+        $bad = New-Item -ItemType Directory -Path (Join-Path $env:OOPS_HOME "snapshots\99999999_bad")
+        "{" | Set-Content -LiteralPath (Join-Path $bad.FullName "manifest.json")
+        oops -WarningAction SilentlyContinue
+        Test-Path -LiteralPath $File | Should -BeTrue
+    }
+
     It "does not record a failed move" {
         Move-Item -LiteralPath $File -Destination (Join-Path $Work "no\such\dir.txt") -ErrorAction SilentlyContinue
         @(Get-OopsHistory).Count | Should -Be 0

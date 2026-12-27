@@ -26,7 +26,14 @@ function Restore-OopsEntry($Entry, [bool]$Force) {
             if ($Entry.has_payload) { Copy-Item -LiteralPath $payload -Destination $Entry.destination_path -Recurse -Force -ErrorAction Stop }
         }
         else {
-            Copy-Item -LiteralPath $payload -Destination $original -Recurse -Force -ErrorAction Stop
+            $staging = "$original.oops-new-$([guid]::NewGuid().ToString('N'))"
+            try {
+                Copy-Item -LiteralPath $payload -Destination $staging -Recurse -Force -ErrorAction Stop
+                Microsoft.PowerShell.Management\Move-Item -LiteralPath $staging -Destination $original -ErrorAction Stop
+            }
+            finally {
+                if (Test-Path -LiteralPath $staging) { Microsoft.PowerShell.Management\Remove-Item -LiteralPath $staging -Recurse -Force }
+            }
         }
     }
     catch {

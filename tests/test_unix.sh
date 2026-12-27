@@ -22,4 +22,9 @@ mkdir node_modules; echo y > node_modules/f
 if rm node_modules/f; then exit 1; fi
 test -f node_modules/f
 
+echo z > c; rm c
+mkdir "$OOPS_HOME/snapshots/99999999_bad"
+echo "{" > "$OOPS_HOME/snapshots/99999999_bad/manifest.json"
+oops; test -f c
+
 echo "PASS"

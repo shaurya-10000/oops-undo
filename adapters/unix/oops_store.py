@@ -14,9 +14,15 @@ def config():
               "IgnoreNames": ["node_modules", ".git", "bin", "obj", "venv", ".venv", "__pycache__"]}
     try:
         with open(os.path.join(HOME, "config.json"), encoding="utf-8-sig") as f:
-            values.update(json.load(f))
+            user = json.load(f)
+        for key, default in list(values.items()):
+            value = user.get(key)
+            if type(value) is type(default) and (key == "IgnoreNames" or value > 0):
+                values[key] = value
     except FileNotFoundError:
         pass
+    except (ValueError, AttributeError):
+        print("[oops] Invalid config.json; using defaults.", file=sys.stderr)
     return values
 
 
@@ -48,9 +54,17 @@ def entries():
         return
     for name in sorted(os.listdir(STORE), reverse=True):
         manifest = os.path.join(STORE, name, "manifest.json")
-        if os.path.isfile(manifest):
+        if not os.path.isfile(manifest):
+            continue
+        try:
             with open(manifest, encoding="utf-8-sig") as f:
-                yield json.load(f)
+                entry = json.load(f)
+            if entry["id"] != name or not entry["action"] or not entry["original_path"]:
+                raise ValueError("bad manifest")
+        except (OSError, ValueError, KeyError, TypeError):
+            print(f"[oops] Skipping damaged snapshot {name}", file=sys.stderr)
+            continue
+        yield entry
 
 
 def save(path, settings):
@@ -71,8 +85,10 @@ def save(path, settings):
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "original_path": path, "destination_path": None, "payload_name": name,
                     "is_directory": os.path.isdir(path), "has_payload": True}
-        with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:
+        temp = os.path.join(folder, "manifest.tmp")
+        with open(temp, "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=2)
+        os.replace(temp, os.path.join(folder, "manifest.json"))
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -149,7 +165,13 @@ def undo(args):
             if entry["has_payload"]:
                 copy(payload, destination)
         else:
-            copy(payload, original)
+            staging = f"{original}.oops-new-{secrets.token_hex(8)}"
+            try:
+                copy(payload, staging)
+                os.rename(staging, original)
+            finally:
+                if os.path.lexists(staging):
+                    remove(staging)
     except BaseException:
         if aside:
             if not moved and os.path.lexists(original):

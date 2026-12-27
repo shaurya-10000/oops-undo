@@ -22,7 +22,10 @@ function Get-OopsConfig {
             $raw = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
             foreach ($key in @($config.Keys)) {
                 $prop = $raw.PSObject.Properties[$key]
-                if ($prop -and $null -ne $prop.Value) { $config[$key] = $prop.Value }
+                if (-not $prop -or $null -eq $prop.Value) { continue }
+                if ($key -eq "IgnoreNames") { $config[$key] = @($prop.Value) }
+                elseif ("$($prop.Value)" -match '^[1-9]\d{0,5}$') { $config[$key] = [int]$prop.Value }
+                else { Write-Warning "[oops] Invalid $key in config.json; using the default." }
             }
         }
         catch { Write-Warning "[oops] Invalid config.json; using defaults." }
@@ -97,7 +100,8 @@ function New-OopsSnapshot {
             payload_name     = $name
             is_directory     = $isDirectory
             has_payload      = [bool]$PayloadSource
-        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir "manifest.json") -Encoding UTF8 -ErrorAction Stop
+        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir "manifest.tmp") -Encoding UTF8 -ErrorAction Stop
+        [IO.File]::Move((Join-Path $dir "manifest.tmp"), (Join-Path $dir "manifest.json"))
     }
     catch {
         Remove-OopsSnapshot $id
@@ -116,7 +120,14 @@ function Remove-OopsSnapshot([string]$Id) {
 function Get-OopsManifests {
     foreach ($dir in Get-ChildItem -LiteralPath (Get-OopsStoreRoot) -Directory | Sort-Object Name -Descending) {
         $path = Join-Path $dir.FullName "manifest.json"
-        if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path -Raw | ConvertFrom-Json }
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $entry = $null
+        try {
+            $parsed = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($parsed.id -eq $dir.Name -and $parsed.action -and $parsed.original_path) { $entry = $parsed }
+        }
+        catch { Write-Verbose $_.Exception.Message }
+        if ($entry) { $entry } else { Write-Warning "[oops] Skipping damaged snapshot $($dir.Name)." }
     }
 }
 
