@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OopsUndo Snapshot Manifest",
+  "type": "object",
+  "required": ["id", "action", "created_at", "original_path", "payload_name", "is_directory", "has_payload"],
+  "properties": {
+    "id": { "type": "string" },
+    "action": { "type": "string", "enum": ["delete", "move", "rename"] },
+    "created_at": { "type": "string" },
+    "original_path": { "type": "string" },
+    "destination_path": { "type": ["string", "null"] },
+    "payload_name": { "type": "string" },
+    "is_directory": { "type": "boolean" },
+    "has_payload": { "type": "boolean" }
+  }
+}
