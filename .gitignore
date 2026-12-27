@@ -1,0 +1,8 @@
+# Snapshot / local state
+.oops/
+__pycache__/
+*.pyc
+.pytest_cache/
+target/
+.DS_Store
+Thumbs.db
