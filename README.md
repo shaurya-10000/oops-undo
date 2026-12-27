@@ -36,7 +36,7 @@ PS> oops
 | Operation | PowerShell | bash on Linux and macOS |
 | :--- | :---: | :---: |
 | Undo delete | Yes | Yes |
-| Undo move and rename | Yes | No |
+| Undo move and rename | Yes | Yes, via `mv` |
 | Undo several at once | `oops -Count 3` | Run `oops` repeatedly |
 | Undo edits to file contents | No | No |
 

@@ -15,3 +15,13 @@ rm() {
 oops() { python3 "$_OOPS_PY" undo "$@"; }
 oops-log() { python3 "$_OOPS_PY" log; }
 oops-clear() { python3 "$_OOPS_PY" clear; }
+
+_OOPS_MOVE="${_OOPS_PY%/*}/oops_move.py"
+
+mv() {
+    if [ "${OOPS_BYPASS:-0}" = "1" ]; then
+        command mv "$@"
+    else
+        python3 "$_OOPS_MOVE" "$@"
+    fi
+}

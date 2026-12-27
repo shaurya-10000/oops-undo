@@ -27,4 +27,9 @@ mkdir "$OOPS_HOME/snapshots/99999999_bad"
 echo "{" > "$OOPS_HOME/snapshots/99999999_bad/manifest.json"
 oops; test -f c
 
+echo one > m1; mv m1 m2; oops; test -f m1; test ! -e m2
+echo new > n1; echo old > n2; mv n1 n2; oops
+test "$(cat n1)" = new; test "$(cat n2)" = old
+mkdir box; mv m1 box/; oops; test -f m1
+
 echo "PASS"
