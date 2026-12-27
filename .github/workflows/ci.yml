@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck -S warning adapters/unix/oops-undo.sh
+      - shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force
+          $issues = Invoke-ScriptAnalyzer -Path ./adapters/powershell -Recurse -Severity Error
+          $issues | Format-Table -AutoSize
+          if ($issues) { exit 1 }
+
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: |
+          Install-Module Pester -RequiredVersion 6.3.0 -Force -SkipPublisherCheck
+          Import-Module Pester -RequiredVersion 6.3.0
+          Invoke-Pester ./tests -CI
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tests/test_unix.sh
