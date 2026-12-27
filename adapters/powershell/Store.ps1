@@ -112,6 +112,25 @@ function New-OopsSnapshot {
     return $id
 }
 
+function Get-OopsFingerprint([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if ($item.PSIsContainer) { return "dir:$($item.CreationTimeUtc.Ticks)" }
+    return "file:$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
+}
+
+function Set-OopsFingerprint([string]$Id, [string]$Path) {
+    try {
+        $dir = Join-Path (Get-OopsStoreRoot) $Id
+        $manifest = Join-Path $dir "manifest.json"
+        $temp = Join-Path $dir "manifest.tmp"
+        $entry = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop | ConvertFrom-Json
+        $entry | Add-Member -NotePropertyName fingerprint -NotePropertyValue (Get-OopsFingerprint $Path) -Force
+        $entry | ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8 -ErrorAction Stop
+        Microsoft.PowerShell.Management\Move-Item -LiteralPath $temp -Destination $manifest -Force -ErrorAction Stop
+    }
+    catch { Write-Warning "[oops] Could not fingerprint '$Path': $($_.Exception.Message)" }
+}
+
 function Remove-OopsSnapshot([string]$Id) {
     $dir = Join-Path (Get-OopsStoreRoot) $Id
     if (Test-Path -LiteralPath $dir) { Microsoft.PowerShell.Management\Remove-Item -LiteralPath $dir -Recurse -Force }

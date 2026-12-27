@@ -33,6 +33,13 @@ def size(path):
                for root, _, files in os.walk(path) for name in files)
 
 
+def fingerprint(path):
+    info = os.lstat(path)
+    if os.path.isdir(path) and not os.path.islink(path):
+        return [info.st_ino]
+    return [info.st_size, info.st_mtime_ns]
+
+
 def copy(source, target):
     if os.path.isdir(source) and not os.path.islink(source):
         shutil.copytree(source, target, symlinks=True)
@@ -150,6 +157,8 @@ def undo(args):
         raise OSError("backup is missing")
     if moved and not os.path.lexists(destination):
         raise OSError(f"{destination} no longer exists")
+    if moved and not force and entry.get("fingerprint") not in (None, fingerprint(destination)):
+        raise OSError(f"{destination} changed since it was moved (use oops -f)")
 
     aside = None
     if os.path.lexists(original):

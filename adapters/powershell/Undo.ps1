@@ -6,6 +6,9 @@ function Restore-OopsEntry($Entry, [bool]$Force) {
 
     if ($Entry.has_payload -and -not (Test-Path -LiteralPath $payload)) { throw "Backup is missing." }
     if ($moved -and -not (Test-Path -LiteralPath $Entry.destination_path)) { throw "'$($Entry.destination_path)' no longer exists." }
+    if ($moved -and -not $Force -and $Entry.PSObject.Properties["fingerprint"] -and $Entry.fingerprint -ne (Get-OopsFingerprint $Entry.destination_path)) {
+        throw "'$($Entry.destination_path)' changed since it was moved. Use -Force to undo anyway."
+    }
 
     if ($Entry.action -eq "rename" -and $original -eq $Entry.destination_path) {
         Microsoft.PowerShell.Management\Rename-Item -LiteralPath $Entry.destination_path -NewName (Split-Path -Leaf $original) -Force -ErrorAction Stop

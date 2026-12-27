@@ -81,6 +81,11 @@ def main(args):
         backup = os.path.join(folder, "payload", os.path.basename(final))
         if os.path.lexists(source) and (not overwrite or unchanged(final, backup)):
             shutil.rmtree(folder, ignore_errors=True)
+        elif os.path.lexists(final):
+            with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+            manifest["fingerprint"] = store.fingerprint(final)
+            write(folder, manifest)
 
     for old in list(store.entries())[store.config()["MaxSnapshots"]:]:
         shutil.rmtree(os.path.join(store.STORE, old["id"]), ignore_errors=True)

@@ -69,6 +69,16 @@ Describe "OopsUndo" {
         Test-Path -LiteralPath $File | Should -BeTrue
     }
 
+    It "refuses to undo when the destination changed" {
+        $other = Join-Path $Work "b.txt"
+        Move-Item -LiteralPath $File -Destination $other
+        "something else" | Set-Content -LiteralPath $other
+        oops -ErrorAction SilentlyContinue
+        Test-Path -LiteralPath $File | Should -BeFalse
+        oops -Force
+        Test-Path -LiteralPath $File | Should -BeTrue
+    }
+
     It "does not record a failed move" {
         Move-Item -LiteralPath $File -Destination (Join-Path $Work "no\such\dir.txt") -ErrorAction SilentlyContinue
         @(Get-OopsHistory).Count | Should -Be 0

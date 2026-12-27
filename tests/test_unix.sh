@@ -32,4 +32,9 @@ echo new > n1; echo old > n2; mv n1 n2; oops
 test "$(cat n1)" = new; test "$(cat n2)" = old
 mkdir box; mv m1 box/; oops; test -f m1
 
+echo one > r1; mv r1 r2; echo something-else > r2
+if oops; then exit 1; fi
+test ! -e r1
+oops -f; test -f r1
+
 echo "PASS"

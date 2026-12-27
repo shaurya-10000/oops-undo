@@ -74,6 +74,7 @@ function Move-Item {
                     $id = New-OopsSnapshot -Action "move" -Source $source -Destination $final -PayloadSource $overwritten
                 }
                 Microsoft.PowerShell.Management\Move-Item -LiteralPath $source -Destination $Destination -Force:$Force -Confirm:$false -ErrorAction Stop
+                if ($id) { Set-OopsFingerprint $id $final }
             }
             catch {
                 # Keep the backup if the source is gone, because something did change.
@@ -110,6 +111,7 @@ function Rename-Item {
                 $id = New-OopsSnapshot -Action "rename" -Source $source -Destination $final
             }
             Microsoft.PowerShell.Management\Rename-Item -LiteralPath $source -NewName $NewName -Force:$Force -Confirm:$false -ErrorAction Stop
+            if ($id) { Set-OopsFingerprint $id $final }
         }
         catch {
             if ($id) { Remove-OopsSnapshot $id }
