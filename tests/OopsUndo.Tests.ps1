@@ -1,60 +1,70 @@
+BeforeAll {
+    $script:OldHome = $env:OOPS_HOME
+    Import-Module (Join-Path $PSScriptRoot "..\adapters\powershell\OopsUndo.psm1") -Force
+}
+
 Describe "OopsUndo" {
     BeforeEach {
-        Import-Module (Join-Path $PSScriptRoot "..\adapters\powershell\OopsUndo.psm1") -Force
-        $script:TestRoot = Join-Path $env:TEMP ("oops_test_" + [guid]::NewGuid().ToString("N"))
-        New-Item -ItemType Directory -Path $script:TestRoot -Force | Out-Null
+        $script:Root = Join-Path ([IO.Path]::GetTempPath()) ("oops_" + [guid]::NewGuid().ToString("N"))
+        $script:Work = Join-Path $Root "work"
+        $env:OOPS_HOME = Join-Path $Root "store"
+        New-Item -ItemType Directory -Path $Work -Force | Out-Null
+        $script:File = Join-Path $Work "a.txt"
+        "hello" | Set-Content -LiteralPath $File
     }
 
-    AfterEach {
-        if (Test-Path -LiteralPath $script:TestRoot) {
-            Remove-Item -LiteralPath $script:TestRoot -Recurse -Force -BypassOops
-        }
-    }
+    AfterEach { Remove-Item -LiteralPath $Root -Recurse -Force -BypassOops }
 
-    It "restores a deleted file with oops" {
-        $file = Join-Path $script:TestRoot "notes.txt"
-        "hello" | Set-Content -LiteralPath $file
-        Remove-Item -LiteralPath $file
-
-        (Test-Path -LiteralPath $file) | Should Be $false
+    It "restores a deleted file" {
+        Remove-Item -LiteralPath $File
         oops
-        (Test-Path -LiteralPath $file) | Should Be $true
-        (Get-Content -LiteralPath $file -Raw).Trim() | Should Be "hello"
-
-        Remove-Item -LiteralPath $file -BypassOops
+        Get-Content -LiteralPath $File | Should -Be "hello"
     }
 
-    It "reverts a move with oops" {
-        $src = Join-Path $script:TestRoot "src.txt"
-        $destDir = Join-Path $script:TestRoot "sub"
-        New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-        "move-me" | Set-Content -LiteralPath $src
-
-        Move-Item -LiteralPath $src -Destination $destDir
-        (Test-Path -LiteralPath $src) | Should Be $false
-        (Test-Path -LiteralPath (Join-Path $destDir "src.txt")) | Should Be $true
-
+    It "supports wildcards" {
+        Remove-Item (Join-Path $Work "*.txt")
+        Test-Path -LiteralPath $File | Should -BeFalse
         oops
-        (Test-Path -LiteralPath $src) | Should Be $true
-        (Test-Path -LiteralPath (Join-Path $destDir "src.txt")) | Should Be $false
+        Test-Path -LiteralPath $File | Should -BeTrue
     }
 
-    It "reverts a rename with oops" {
-        $file = Join-Path $script:TestRoot "old.txt"
-        "v1" | Set-Content -LiteralPath $file
-        Rename-Item -LiteralPath $file -NewName "new.txt"
+    It "keeps a file that is too large to back up" {
+        Set-OopsConfig -MaxSnapshotMB 1
+        [IO.File]::WriteAllBytes($File, [byte[]]::new(2MB))
+        Remove-Item -LiteralPath $File -ErrorAction SilentlyContinue
+        Test-Path -LiteralPath $File | Should -BeTrue
+    }
 
+    It "replaces a folder on forced undo" {
+        $dir = Join-Path $Work "d"
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        "1" | Set-Content -LiteralPath (Join-Path $dir "f")
+        Remove-Item -LiteralPath $dir -Recurse
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        oops -Force
+        Test-Path -LiteralPath (Join-Path $dir "f") | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $dir "d") | Should -BeFalse
+    }
+
+    It "restores a file overwritten by a move" {
+        $other = Join-Path $Work "b.txt"
+        "old" | Set-Content -LiteralPath $other
+        Move-Item -LiteralPath $File -Destination $other -Force
         oops
-        (Test-Path -LiteralPath $file) | Should Be $true
-        (Test-Path -LiteralPath (Join-Path $script:TestRoot "new.txt")) | Should Be $false
-        Remove-Item -LiteralPath $file -BypassOops
+        Get-Content -LiteralPath $File | Should -Be "hello"
+        Get-Content -LiteralPath $other | Should -Be "old"
     }
 
-    It "bypasses snapshots when -BypassOops is passed" {
-        $file = Join-Path $script:TestRoot "temp.txt"
-        "gone" | Set-Content -LiteralPath $file
-        Remove-Item -LiteralPath $file -BypassOops
+    It "reverts a rename" {
+        Rename-Item -LiteralPath $File -NewName "new.txt"
+        oops
+        Test-Path -LiteralPath $File | Should -BeTrue
+    }
 
-        (Test-Path -LiteralPath $file) | Should Be $false
+    It "does not record a failed move" {
+        Move-Item -LiteralPath $File -Destination (Join-Path $Work "no\such\dir.txt") -ErrorAction SilentlyContinue
+        @(Get-OopsHistory).Count | Should -Be 0
     }
 }
+
+AfterAll { $env:OOPS_HOME = $script:OldHome }

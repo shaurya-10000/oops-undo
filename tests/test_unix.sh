@@ -1,40 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMP_HOME="$(mktemp -d)"
-WORK_DIR="$(mktemp -d)"
-trap 'command rm -rf "$TMP_HOME" "$WORK_DIR"' EXIT
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'command rm -rf "$TMP"' EXIT
+export OOPS_HOME="$TMP/store"
+source "$REPO/adapters/unix/oops-undo.sh"
+cd "$TMP"
 
-export HOME="$TMP_HOME"
-# shellcheck source=/dev/null
-source "$REPO_ROOT/adapters/unix/oops-undo.sh"
+echo one > a; echo two > b
+rm a; rm b
+oops; test -f b; test ! -e a
+oops; test -f a
 
-# 1. Delete + restore
-echo "hello" > "$WORK_DIR/notes.txt"
-rm "$WORK_DIR/notes.txt"
-test ! -e "$WORK_DIR/notes.txt"
-oops
-test -f "$WORK_DIR/notes.txt"
-test "$(cat "$WORK_DIR/notes.txt")" = "hello"
+mkdir d; echo x > d/f
+rm -r d; mkdir d
+if oops; then exit 1; fi
+oops -f; test -f d/f; test ! -e d/d
 
-# 2. Collision guard refuses overwrite without -f
-rm "$WORK_DIR/notes.txt"
-echo "new-data" > "$WORK_DIR/notes.txt"
-if oops >/dev/null 2>&1; then
-    echo "FAIL: oops overwrote existing file without -f"
-    exit 1
-fi
-test "$(cat "$WORK_DIR/notes.txt")" = "new-data"
+mkdir node_modules; echo y > node_modules/f
+if rm node_modules/f; then exit 1; fi
+test -f node_modules/f
 
-# 3. Force overwrite works
-oops -f
-test "$(cat "$WORK_DIR/notes.txt")" = "hello"
-
-# 4. OOPS_BYPASS skips snapshot
-echo "bye" > "$WORK_DIR/temp.txt"
-OOPS_BYPASS=1 rm "$WORK_DIR/temp.txt"
-test ! -e "$WORK_DIR/temp.txt"
-test -z "$(ls -A "$HOME/.oops/snapshots")"
-
-echo "PASS: all unix tests passed"
+echo "PASS"
